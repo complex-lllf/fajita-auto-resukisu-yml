@@ -1,1 +1,77 @@
+name: Kernel Build Framework
 
+on:
+  workflow_dispatch:
+    inputs:
+      clang_version:
+        description: "Select Clang version"
+        required: true
+        default: "r383902b"
+        type: choice
+        options:
+          - r383902b
+          - r416183b
+          - r450784d
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Placeholder Step
+        run: echo "Kernel build framework"
+
+      - name: getting tools
+        run: |
+          echo "Getting toolchain for Clang ${{ github.event.inputs.clang_version }}"
+
+          mkdir -p $HOME/toolchain/clang
+          mkdir -p $HOME/toolchain/gcc
+
+          cd $HOME/toolchain/clang
+
+          case "${{ github.event.inputs.clang_version }}" in
+            r383902b)
+              CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android-12.0.0_r1/clang-r383902b.tar.gz"
+              ;;
+            r416183b)
+              CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android-13.0.0_r1/clang-r416183b.tar.gz"
+              ;;
+            r450784d)
+              CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android-14.0.0_r1/clang-r450784d.tar.gz"
+              ;;
+            *)
+              echo "Unsupported Clang version"
+              exit 1
+              ;;
+          esac
+
+          curl -L "$CLANG_URL" -o clang.tar.gz
+          tar -xf clang.tar.gz
+          rm clang.tar.gz
+
+          cd $HOME/toolchain/gcc
+
+          GCC_URL="https://developer.arm.com/-/media/Files/downloads/gnu/11.2-2022.02/binrel/gcc-arm-11.2-2022.02-x86_64-aarch64-none-linux-gnu.tar.xz"
+          curl -L "$GCC_URL" -o gcc.tar.xz
+          tar -xf gcc.tar.xz
+          rm gcc.tar.xz
+
+          echo "CLANG_PATH=$HOME/toolchain/clang/bin" >> $GITHUB_ENV
+          echo "GCC_PATH=$HOME/toolchain/gcc/gcc-arm-11.2-2022.02-x86_64-aarch64-none-linux-gnu/bin" >> $GITHUB_ENV
+          echo "PATH=$HOME/toolchain/clang/bin:$HOME/toolchain/gcc/gcc-arm-11.2-2022.02-x86_64-aarch64-none-linux-gnu/bin:$PATH" >> $GITHUB_ENV
+
+          echo "CC=clang" >> $GITHUB_ENV
+          echo "CXX=clang++" >> $GITHUB_ENV
+          echo "LD=ld.lld" >> $GITHUB_ENV
+          echo "AR=llvm-ar" >> $GITHUB_ENV
+          echo "NM=llvm-nm" >> $GITHUB_ENV
+          echo "STRIP=llvm-strip" >> $GITHUB_ENV
+          echo "OBJCOPY=llvm-objcopy" >> $GITHUB_ENV
+          echo "OBJDUMP=llvm-objdump" >> $GITHUB_ENV
+
+          echo "CROSS_COMPILE=aarch64-none-linux-gnu-" >> $GITHUB_ENV
+          echo "ARCH=arm64" >> $GITHUB_ENV
+          echo "LLVM=1" >> $GITHUB_ENV
+
+          echo "Toolchain ready"
