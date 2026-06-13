@@ -23,7 +23,6 @@ jobs:
 
       DEVICE: fajita
       ARCH: arm64
-      LLVM: 1
 
     steps:
       - name: Checkout
@@ -48,26 +47,21 @@ jobs:
           curl -Lo clang.tar.gz $CLANG_URL
           tar xf clang.tar.gz
 
-      - name: Clone Resurrected SukiSU (KernelSU)
+      - name: Clone Resurrected SukiSU
         run: |
           git clone --depth=1 -b $KSU_BRANCH $KSU_REPO $KSU_DIR
 
-      - name: Inject KernelSU into kernel
+      - name: Inject KernelSU
         run: |
           cd $KERNEL_DIR
-          $KSU_DIR/kernel/setup.sh
+          bash $KSU_DIR/kernel/setup.sh
 
-      - name: Configure kernel (fajita)
+      - name: Configure kernel
         run: |
           cd $KERNEL_DIR
           export PATH=$CLANG_DIR/bin:$PATH
-          make O=out ARCH=$ARCH CC=clang \
-              vendor/fajita_defconfig
-
-          # 确保 KSU 开启
-          ./scripts/config --file out/.config \
-            -e KERNEL_SU
-
+          make O=out ARCH=$ARCH CC=clang vendor/fajita_defconfig
+          ./scripts/config --file out/.config -e KERNEL_SU
           make O=out ARCH=$ARCH CC=clang olddefconfig
 
       - name: Build kernel
@@ -94,60 +88,3 @@ jobs:
         with:
           name: fajita-resukisu-kernel
           path: fajita-resukisu-kernel.zip
-        run: |
-          git clone --depth=1 -b $KERNEL_BRANCH $KERNEL_REPO $KERNEL_DIR
-
-      - name: Download & extract Clang
-        run: |
-          mkdir -p $CLANG_DIR
-          cd $CLANG_DIR
-          curl -Lo clang.tar.gz $CLANG_URL
-          tar xf clang.tar.gz
-          echo "Clang ready"
-
-      - name: Clone SUSFS
-        run: |
-          git clone --depth=1 -b $SUSFS_BRANCH $SUSFS_REPO susfs
-
-      - name: Apply SUSFS patch
-        run: |
-          cd $KERNEL_DIR
-          patch -p1 < ../susfs/kernel_patches/4.9/susfs.patch
-
-      - name: Configure kernel (fajita)
-        run: |
-          cd $KERNEL_DIR
-          export PATH=$CLANG_DIR/bin:$PATH
-          make O=out ARCH=$ARCH CC=clang \
-              vendor/fajita_defconfig
-
-          # 开启 SUSFS
-          ./scripts/config --file out/.config \
-            -e SUSFS
-
-          make O=out ARCH=$ARCH CC=clang olddefconfig
-
-      - name: Build kernel
-        run: |
-          cd $KERNEL_DIR
-          export PATH=$CLANG_DIR/bin:$PATH
-          make -j$(nproc) O=out \
-              ARCH=$ARCH \
-              CC=clang \
-              CROSS_COMPILE=aarch64-linux-gnu-
-
-      - name: Clone AnyKernel3
-        run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3 $AK_DIR
-
-      - name: Prepare flashable zip
-        run: |
-          cd $AK_DIR
-          cp $KERNEL_DIR/out/arch/arm64/boot/Image.gz-dtb zImage
-          zip -r9 ../fajita-susfs-kernel.zip *
-
-      - name: Upload kernel zip
-        uses: actions/upload-artifact@v4
-        with:
-          name: fajita-susfs-kernel
-          path: fajita-susfs-kernel.zip
