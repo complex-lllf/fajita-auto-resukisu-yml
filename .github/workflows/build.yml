@@ -12,6 +12,11 @@ on:
           - r383902b
           - r416183b
           - r450784d
+      kernel_branch:
+        description: "Select kernel branch"
+        required: true
+        default: "lineage-22.2"
+        type: string
 
 jobs:
   build:
@@ -75,3 +80,26 @@ jobs:
           echo "LLVM=1" >> $GITHUB_ENV
 
           echo "Toolchain ready"
+
+      - name: checkout kernel
+        uses: actions/checkout@v4
+        with:
+          repository: LineageOS/android_kernel_oneplus_sdm845
+          ref: ${{ github.event.inputs.kernel_branch }}
+          path: kernel
+          fetch-depth: 1
+
+      - name: inject KernelSU
+        working-directory: kernel
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/SukiSU-Project/SukiSU-Ultra/main/kernel/install-kernelsu.sh" | bash -
+          echo "KernelSU injected"
+
+      - name: build kernel
+        working-directory: kernel
+        run: |
+          export ARCH=arm64
+          export LLVM=1
+
+          make CC=clang vendor/fajita_defconfig
+          make CC=clang Image.gz-dtb -j$(nproc)
