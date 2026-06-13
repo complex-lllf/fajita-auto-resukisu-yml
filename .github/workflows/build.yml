@@ -6,12 +6,12 @@ on:
       clang_version:
         description: "Select Clang version"
         required: true
-        default: "r383902b"
+        default: "r416183b"
         type: choice
         options:
-          - r383902b
           - r416183b
-          - r450784d
+          - r383902b
+          - r498229b
       kernel_branch:
         description: "Select kernel branch"
         required: true
@@ -36,14 +36,14 @@ jobs:
           cd $HOME/toolchain/clang
 
           case "${{ github.event.inputs.clang_version }}" in
+            r416183b)
+              CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/537e01a6ff78760ee5b69597efdbc47bc721058d.tar.gz"
+              ;;
             r383902b)
               CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android-12.0.0_r1/clang-r383902b.tar.gz"
               ;;
-            r416183b)
-              CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android-13.0.0_r1/clang-r416183b.tar.gz"
-              ;;
-            r450784d)
-              CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android-14.0.0_r1/clang-r450784d.tar.gz"
+            r498229b)
+              CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android-15.0.0_r1/clang-r498229b.tar.gz"
               ;;
             *)
               echo "Unsupported Clang version"
