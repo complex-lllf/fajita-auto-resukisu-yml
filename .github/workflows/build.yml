@@ -1,4 +1,4 @@
-name: Build fajita SUSFS Kernel
+name: Build fajita Resurrected SukiSU Kernel
 
 on:
   workflow_dispatch:
@@ -8,15 +8,19 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       TZ: Asia/Shanghai
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
       KERNEL_DIR: ${{ github.workspace }}/kernel
       CLANG_DIR: ${{ github.workspace }}/clang
+      KSU_DIR: ${{ github.workspace }}/KernelSU
       AK_DIR: ${{ github.workspace }}/AnyKernel3
+
       KERNEL_REPO: https://github.com/LineageOS/android_kernel_oneplus_sdm845
       KERNEL_BRANCH: lineage-22.2
+
       CLANG_URL: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/537e01a6ff78760ee5b69597efdbc47bc721058d.tar.gz
-      SUSFS_REPO: https://github.com/backslashxx/susfs4ksu
-      SUSFS_BRANCH: master
+
+      KSU_REPO: https://github.com/Resurrection-SU/Resurrected-SukiSU
+      KSU_BRANCH: main
+
       DEVICE: fajita
       ARCH: arm64
       LLVM: 1
@@ -25,15 +29,71 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Install build dependencies
         run: |
           sudo apt update
           sudo apt install -y \
             bc bison flex libssl-dev make \
-            ccache lz4 curl wget unzip \
-            git python3 python2
+            curl wget unzip git \
+            python3 ccache lz4
 
       - name: Clone kernel source
+        run: |
+          git clone --depth=1 -b $KERNEL_BRANCH $KERNEL_REPO $KERNEL_DIR
+
+      - name: Download & extract Clang
+        run: |
+          mkdir -p $CLANG_DIR
+          cd $CLANG_DIR
+          curl -Lo clang.tar.gz $CLANG_URL
+          tar xf clang.tar.gz
+
+      - name: Clone Resurrected SukiSU (KernelSU)
+        run: |
+          git clone --depth=1 -b $KSU_BRANCH $KSU_REPO $KSU_DIR
+
+      - name: Inject KernelSU into kernel
+        run: |
+          cd $KERNEL_DIR
+          $KSU_DIR/kernel/setup.sh
+
+      - name: Configure kernel (fajita)
+        run: |
+          cd $KERNEL_DIR
+          export PATH=$CLANG_DIR/bin:$PATH
+          make O=out ARCH=$ARCH CC=clang \
+              vendor/fajita_defconfig
+
+          # 确保 KSU 开启
+          ./scripts/config --file out/.config \
+            -e KERNEL_SU
+
+          make O=out ARCH=$ARCH CC=clang olddefconfig
+
+      - name: Build kernel
+        run: |
+          cd $KERNEL_DIR
+          export PATH=$CLANG_DIR/bin:$PATH
+          make -j$(nproc) O=out \
+              ARCH=$ARCH \
+              CC=clang \
+              CROSS_COMPILE=aarch64-linux-gnu-
+
+      - name: Clone AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3 $AK_DIR
+
+      - name: Create flashable zip
+        run: |
+          cd $AK_DIR
+          cp $KERNEL_DIR/out/arch/arm64/boot/Image.gz-dtb zImage
+          zip -r9 ../fajita-resukisu-kernel.zip *
+
+      - name: Upload kernel zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: fajita-resukisu-kernel
+          path: fajita-resukisu-kernel.zip
         run: |
           git clone --depth=1 -b $KERNEL_BRANCH $KERNEL_REPO $KERNEL_DIR
 
